@@ -4,7 +4,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 from stocks import stocks
-from analytics import convert_currency
+from analytics import convert_currency, calculate_risk_metrics
 from benchmarks import benchmarks
 #Configurate dashboard
 st.set_page_config(
@@ -283,3 +283,51 @@ fig_ranking.update_layout(
 )
 
 st.plotly_chart(fig_ranking)
+
+# Risk Analytics
+
+st.divider()
+st.header("Risk Analytics")
+
+risk_free_rate = st.sidebar.number_input(
+    "Risk-Free Rate (%)",
+    min_value=0.0,
+    max_value=20.0,
+    value=2.0,
+    step=0.25
+) / 100
+
+benchmark_ticker = None
+
+if selected_benchmark != "None":
+    benchmark_ticker = benchmarks[selected_benchmark]["ticker"]
+
+if len(prices.resample("W-FRI").last().dropna()) < 4:
+
+    st.warning(
+        "Not enough weekly observations for risk analysis."
+    )
+
+else:
+
+    risk_metrics = calculate_risk_metrics(
+        prices,
+        benchmark_ticker=benchmark_ticker,
+        risk_free_rate=risk_free_rate
+    )
+
+    risk_metrics = risk_metrics.rename(
+        index=ticker_to_name
+    )
+
+    risk_metrics.index.name = "Company"
+
+    st.subheader("Risk Metrics")
+
+    st.dataframe(
+        risk_metrics.style.format("{:.2f}", na_rep="N/A")
+    )
+
+    st.caption(
+        "Risk metrics are estimated using historical data."
+    )
