@@ -5,6 +5,7 @@ import plotly.express as px
 import streamlit as st
 from stocks import stocks
 from analytics import convert_currency
+from benchmarks import benchmarks
 #Configurate dashboard
 st.set_page_config(
     page_title="Rumeli Capital | Equity Research",
@@ -73,6 +74,27 @@ selected_currency = st.sidebar.selectbox(
     "Select Currency",
     ["Local Currency", "EUR", "USD", "KRW"],
     index=1)
+    # Benchmark Selection
+
+selected_benchmark = st.sidebar.selectbox(
+    "Select Benchmark",
+    ["None"] + list(benchmarks.keys()),
+    index=1
+)
+
+comparison_assets = {
+    name: stocks[name]
+    for name in selected_companies
+}
+
+if selected_benchmark != "None":
+    comparison_assets[selected_benchmark] = (
+        benchmarks[selected_benchmark]
+    )
+
+    tickers.append(
+        benchmarks[selected_benchmark]["ticker"]
+    )
 #Reference historical data
 prices = yf.download(
     tickers,
@@ -84,7 +106,7 @@ prices = yf.download(
 try:
     prices = convert_currency(
         prices,
-        stocks,
+        comparison_assets,
         selected_currency,
         period
     )
@@ -98,6 +120,35 @@ if prices.empty:
     st.error("No valid price data available.")
     st.stop()
 
+# Common Comparison Period
+
+missing_assets = [
+    name
+    for name, asset in comparison_assets.items()
+    if asset["ticker"] not in prices.columns
+]
+
+if missing_assets:
+    st.warning(
+        "Missing data: " + ", ".join(missing_assets)
+    )
+
+prices = prices.dropna(how="any")
+
+if len(prices) < 2:
+    st.error("Not enough overlapping trading data.")
+    st.stop()
+
+st.caption(
+    f"Effective comparison period: "
+    f"{prices.index[0]:%d.%m.%Y} - "
+    f"{prices.index[-1]:%d.%m.%Y}"
+)
+
+st.caption(
+    f"Common trading days: {len(prices)}"
+)
+
 st.caption(f"Selected currency: {selected_currency}")
 st.subheader("Historical Stock Prices")
 st.dataframe(prices)
@@ -107,8 +158,8 @@ normalized_prices = prices.apply(lambda col: col / col.dropna().iloc[0] * 100)
 st.subheader("Relative Stock Performance")
 
 ticker_to_name = {
-    stock["ticker"]: name
-    for name, stock in stocks.items()}
+    asset["ticker"]: name
+    for name, asset in comparison_assets.items()}
 
 normalized_prices = normalized_prices.rename(
     columns=ticker_to_name)
@@ -121,24 +172,114 @@ fig = px.line(
         "variable": "Company" })
 
 fig.update_traces(connectgaps=True)
+# Highlight Benchmark
 
+if selected_benchmark != "None":
+    fig.update_traces(
+        line=dict(
+            color="gray",
+            dash="dash",
+            width=3
+        ),
+        selector=dict(name=selected_benchmark))
 st.plotly_chart(fig)
+
 # Performance Ranking
 
-performance = prices.apply(
-    lambda col: (
-        col.dropna().iloc[-1] /
-        col.dropna().iloc[0] - 1) * 100)
+performance = (
+    prices.iloc[-1] / prices.iloc[0] - 1
+) * 100
 
-ranking = performance.rename(ticker_to_name)
+performance = performance.rename(ticker_to_name)
 
-ranking = ranking.sort_values(ascending=False)
-
-ranking = ranking.to_frame(name="Return (%)")
+ranking = performance.to_frame(name="Return (%)")
 
 ranking.index.name = "Company"
+
+# Benchmark Comparison
+
+if selected_benchmark != "None":
+
+    if selected_benchmark in performance.index:
+
+        benchmark_return = performance[selected_benchmark]
+
+        ranking = ranking.drop(
+            index=selected_benchmark
+        )
+
+        st.metric(
+            f"{selected_benchmark} Return",
+            f"{benchmark_return:.2f}%"
+        )
+
+        if selected_currency != "Local Currency":
+
+            ranking["Excess Return (pp)"] = (
+                ranking["Return (%)"] - benchmark_return
+            )
+
+            ranking["Market Performance"] = (
+                ranking["Excess Return (pp)"].apply(
+                    lambda x: "Outperformance" if x > 0
+                    else "Underperformance" if x < 0
+                    else "Equal Performance"
+                )
+            )
+
+        else:
+            st.warning(
+                "Select a common currency for "
+                "excess return analysis."
+            )
+
+    else:
+        st.warning("Benchmark data unavailable.")
+
+# Sort Performance Ranking
+
+ranking = ranking.sort_values(
+    "Return (%)",
+    ascending=False
+)
 
 st.subheader("Performance Ranking")
 
 st.dataframe(
-    ranking.style.format({"Return (%)": "{:.2f}%"}))
+    ranking.style.format({
+        "Return (%)": "{:.2f}%",
+        "Excess Return (pp)": "{:+.2f}"
+    })
+)
+
+# Performance Ranking Chart
+
+ranking_chart = ranking.reset_index()
+
+ranking_chart["Performance"] = (
+    ranking_chart["Return (%)"].apply(
+        lambda x: "Positive" if x >= 0
+        else "Negative"
+    )
+)
+
+fig_ranking = px.bar(
+    ranking_chart,
+    x="Return (%)",
+    y="Company",
+    orientation="h",
+    color="Performance",
+    color_discrete_map={
+        "Positive": "#16a34a",
+        "Negative": "#dc2626"
+    },
+    title="Stock Performance Ranking"
+)
+
+fig_ranking.update_layout(
+    yaxis=dict(autorange="reversed"),
+    showlegend=False,
+    height=max(400, len(ranking_chart) * 35)
+)
+
+st.plotly_chart(fig_ranking)
