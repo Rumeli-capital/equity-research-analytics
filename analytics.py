@@ -97,10 +97,11 @@ def calculate_risk_metrics(
 
     # Risk Metrics Table
     risk_metrics = pd.DataFrame({
-        "Annualized Volatility (%)": volatility * 100,
-        "Sharpe Ratio": sharpe_ratio,
-        "Maximum Drawdown (%)": max_drawdown * 100
-    })
+    "Annualized Return (%)": annual_return * 100,
+    "Annualized Volatility (%)": volatility * 100,
+    "Sharpe Ratio": sharpe_ratio,
+    "Maximum Drawdown (%)": max_drawdown * 100
+})
 
     # Beta Calculation
     if benchmark_ticker in returns.columns:
@@ -118,3 +119,17 @@ def calculate_risk_metrics(
             risk_metrics["Beta"] = beta
 
     return risk_metrics
+    
+# Correlation Analysis
+def calculate_correlation(prices):
+
+    weekly_prices = (
+        prices.sort_index()
+        .resample("W-FRI")
+        .last()
+        .dropna()
+    )
+
+    returns = weekly_prices.pct_change().dropna()
+
+    return returns.corr()

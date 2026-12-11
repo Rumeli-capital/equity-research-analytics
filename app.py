@@ -4,7 +4,11 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 from stocks import stocks
-from analytics import convert_currency, calculate_risk_metrics
+from analytics import (
+    convert_currency,
+    calculate_risk_metrics,
+    calculate_correlation
+)
 from benchmarks import benchmarks
 #Configurate dashboard
 st.set_page_config(
@@ -330,4 +334,75 @@ else:
 
     st.caption(
         "Risk metrics are estimated using historical data."
+    )
+
+    # Risk-Return Scatter Plot
+
+    st.subheader("Risk-Return Analysis")
+
+    risk_plot = risk_metrics.reset_index()
+
+    risk_plot["Sector"] = risk_plot["Company"].map(
+        lambda name: stocks.get(name, {}).get(
+            "sector", "Benchmark"
+        )
+    )
+
+    fig_risk = px.scatter(
+        risk_plot,
+        x="Annualized Volatility (%)",
+        y="Annualized Return (%)",
+        color="Sector",
+        text="Company",
+        hover_data=["Sharpe Ratio", "Maximum Drawdown (%)"],
+        title="Annualized Risk vs. Return"
+    )
+
+    fig_risk.update_traces(
+        textposition="top center",
+        marker=dict(size=12)
+    )
+
+    fig_risk.update_layout(
+        height=600
+    )
+
+    st.plotly_chart(fig_risk)
+
+    # Correlation Heatmap
+
+    st.subheader("Correlation Matrix")
+
+    if selected_currency == "Local Currency":
+        st.warning(
+            "Select a common currency for a consistent "
+            "international correlation analysis."
+        )
+
+    correlation = calculate_correlation(prices)
+
+    correlation = correlation.rename(
+        index=ticker_to_name,
+        columns=ticker_to_name
+    )
+
+    fig_correlation = px.imshow(
+        correlation,
+        text_auto=".2f",
+        color_continuous_scale="RdBu",
+        zmin=-1,
+        zmax=1,
+        aspect="equal",
+        title="Weekly Return Correlation Matrix"
+    )
+
+    fig_correlation.update_layout(
+        height=max(450, len(correlation) * 40 + 180)
+    )
+
+    st.plotly_chart(fig_correlation)
+
+    st.caption(
+        "Correlation is based on historical weekly returns "
+        "and may change over time."
     )
