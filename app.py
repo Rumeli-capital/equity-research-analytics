@@ -22,6 +22,13 @@ from portfolio import (
     simulate_portfolio,
     calculate_portfolio_metrics
 )
+from optimization import (
+    prepare_portfolio_data,
+    portfolio_statistics,
+    simulate_random_portfolios,
+    optimize_portfolios,
+    calculate_efficient_frontier
+)
 #Configurate dashboard
 st.set_page_config(
     page_title="Rumeli Capital | Equity Research",
@@ -752,6 +759,217 @@ if selected_page == "Portfolio Simulator":
         "Historical simulation only. "
         "No transaction costs, taxes or rebalancing."
     )
+    # Portfolio Optimization
+
+    st.divider()
+    st.header("Portfolio Optimization")
+
+    st.caption(
+        "Modern Portfolio Theory - Markowitz Optimization"
+    )
+
+    if st.checkbox("Show Portfolio Optimization"):
+
+        if stock_prices.shape[1] < 2:
+
+            st.warning(
+                "Select at least two positively weighted "
+                "companies for portfolio optimization."
+            )
+
+            st.stop()
+
+        num_simulations = st.selectbox(
+            "Number of Simulated Portfolios",
+            [1000, 5000, 10000, 20000],
+            index=1
+        )
+
+        try:
+
+            with st.spinner("Optimizing portfolios..."):
+
+                mean_returns, covariance = (
+                    prepare_portfolio_data(stock_prices)
+                )
+
+                random_portfolios = simulate_random_portfolios(
+                    mean_returns,
+                    covariance,
+                    portfolio_risk_free_rate,
+                    num_simulations
+                )
+
+                min_weights, max_weights = optimize_portfolios(
+                    mean_returns,
+                    covariance,
+                    portfolio_risk_free_rate
+                )
+
+                frontier = calculate_efficient_frontier(
+                    mean_returns,
+                    covariance,
+                    min_weights
+                )
+
+        except ValueError as error:
+
+            st.warning(str(error))
+            st.stop()
+
+        if mean_returns.max() <= portfolio_risk_free_rate:
+
+            st.warning(
+                "All estimated asset returns are below or "
+                "equal to the risk-free rate. Maximum Sharpe "
+                "results should be interpreted with caution."
+            )
+
+
+    
+
+        # Efficient Frontier Visualization
+
+        fig_frontier = px.scatter(
+            random_portfolios,
+            x="Volatility",
+            y="Return",
+            color="Sharpe Ratio",
+            color_continuous_scale="Viridis",
+            opacity=0.5,
+            title="Efficient Frontier"
+        )
+
+        if not frontier.empty:
+
+            fig_frontier.add_trace(
+                go.Scatter(
+                    x=frontier["Volatility"],
+                    y=frontier["Return"],
+                    mode="lines",
+                    name="Efficient Frontier",
+                    line=dict(color="green", width=4)
+                )
+            )
+
+        current_weights = np.array([
+            ticker_weights[ticker]
+            for ticker in mean_returns.index
+        ])
+
+        optimized_portfolios = {
+            "Your Initial Allocation": current_weights,
+            "Minimum Variance": min_weights,
+            "Maximum Sharpe": max_weights
+        }
+
+        marker_colors = {
+            "Your Initial Allocation": "#9333ea",
+            "Minimum Variance": "#2563eb",
+            "Maximum Sharpe": "#d97706"
+        }
+
+        optimization_results = []
+
+        for name, weights in optimized_portfolios.items():
+
+            ret, vol, sharpe = portfolio_statistics(
+                weights,
+                mean_returns,
+                covariance,
+                portfolio_risk_free_rate
+            )
+
+            optimization_results.append({
+                "Portfolio": name,
+                "Annualized Return (%)": ret * 100,
+                "Annualized Volatility (%)": vol * 100,
+                "Sharpe Ratio": sharpe
+            })
+
+            fig_frontier.add_trace(
+                go.Scatter(
+                    x=[vol * 100],
+                    y=[ret * 100],
+                    mode="markers",
+                    name=name,
+                    marker=dict(
+                        size=15,
+                        color=marker_colors[name],
+                        symbol="diamond"
+                    )
+                )
+            )
+
+        fig_frontier.update_layout(
+            height=650,
+            xaxis_title="Annualized Volatility (%)",
+            yaxis_title="Estimated Annualized Return (%)"
+        )
+
+            
+        st.plotly_chart(fig_frontier, key="efficient_frontier_chart")
+
+        # Optimization Results
+
+        st.subheader("Optimized Portfolio Comparison")
+
+        optimization_table = pd.DataFrame(
+            optimization_results
+        ).set_index("Portfolio")
+
+        st.dataframe(
+            optimization_table.style.format(
+                "{:.2f}",
+                na_rep="N/A"
+            )
+        )
+
+        # Optimized Asset Allocation
+
+        st.subheader("Optimal Asset Allocation")
+
+        allocation_comparison = pd.DataFrame({
+            "Your Initial Allocation": current_weights,
+            "Minimum Variance": min_weights,
+            "Maximum Sharpe": max_weights
+        }, index=mean_returns.index) * 100
+
+        allocation_comparison = (
+            allocation_comparison.rename(
+                index=portfolio_ticker_names
+            )
+        )
+
+        allocation_comparison.index.name = "Company"
+
+        st.dataframe(
+            allocation_comparison.style.format("{:.2f}%")
+        )
+
+        fig_optimized_allocation = px.bar(
+            allocation_comparison.T,
+            barmode="stack",
+            title="Portfolio Allocation Comparison",
+            labels={
+                "value": "Weight (%)",
+                "index": "Portfolio",
+                "variable": "Company"
+            }
+        )
+
+        fig_optimized_allocation.update_layout(
+            height=450,
+            yaxis_range=[0, 100]
+        )
+
+        st.plotly_chart(fig_optimized_allocation)
+
+        st.caption(
+            "Optimization uses historical estimates and "
+            "constant portfolio weights. Results are not "
+            "forecasts of future performance."
+        )
 
     st.stop()
 
