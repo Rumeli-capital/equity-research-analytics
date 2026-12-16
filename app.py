@@ -36,6 +36,9 @@ from backtesting import (
 from views.market_overview import show_market_overview
 from views.technical_view import show_technical_analysis
 from views.fundamental_view import show_fundamental_analysis
+from data_loader import get_historical_prices
+from views.performance_view import show_performance_analysis
+from views.risk_view import show_risk_analysis
 #Configurate dashboard
 st.set_page_config(
     page_title="Rumeli Capital | Equity Research",
@@ -1148,11 +1151,16 @@ if selected_benchmark != "None":
         benchmarks[selected_benchmark]["ticker"]
     )
 #Reference historical data
-prices = yf.download(
-    tickers,
-    period=period,
-    auto_adjust=True
-)["Close"]
+with st.spinner("Loading historical market data..."):
+
+    prices = get_historical_prices(
+        tuple(sorted(tickers)),
+        period
+    )
+
+if prices.empty:
+    st.error("No historical market data available.")
+    st.stop()
 # Currency Conversion
 
 try:
@@ -1200,93 +1208,16 @@ st.caption(
 st.caption(
     f"Common trading days: {len(prices)}"
 )
-
-st.caption(f"Selected currency: {selected_currency}")
-st.subheader("Historical Stock Prices")
-st.dataframe(prices)
-#Create diagram
-normalized_prices = prices.apply(lambda col: col / col.dropna().iloc[0] * 100)
-
-st.subheader("Relative Stock Performance")
-
 ticker_to_name = {
     asset["ticker"]: name
     for name, asset in comparison_assets.items()}
-
-normalized_prices = normalized_prices.rename(
-    columns=ticker_to_name)
-
-fig = px.line(
-    normalized_prices,
-    labels={
-        "value": "Indexed Performance",
-        "Date": "Date",
-        "variable": "Company" })
-
-fig.update_traces(connectgaps=True)
-# Highlight Benchmark
-
-if selected_benchmark != "None":
-    fig.update_traces(
-        line=dict(
-            color="gray",
-            dash="dash",
-            width=3
-        ),
-        selector=dict(name=selected_benchmark))
-st.plotly_chart(fig)
-
-# Performance Ranking
-
-performance = (
-    prices.iloc[-1] / prices.iloc[0] - 1
-) * 100
-
-performance = performance.rename(ticker_to_name)
-
-ranking = performance.to_frame(name="Return (%)")
-
-ranking.index.name = "Company"
-
-# Benchmark Comparison
-
-if selected_benchmark != "None":
-
-    if selected_benchmark in performance.index:
-
-        benchmark_return = performance[selected_benchmark]
-
-        ranking = ranking.drop(
-            index=selected_benchmark
-        )
-
-        st.metric(
-            f"{selected_benchmark} Return",
-            f"{benchmark_return:.2f}%"
-        )
-
-        if selected_currency != "Local Currency":
-
-            ranking["Excess Return (pp)"] = (
-                ranking["Return (%)"] - benchmark_return
-            )
-
-            ranking["Market Performance"] = (
-                ranking["Excess Return (pp)"].apply(
-                    lambda x: "Outperformance" if x > 0
-                    else "Underperformance" if x < 0
-                    else "Equal Performance"
-                )
-            )
-
-        else:
-            st.warning(
-                "Select a common currency for "
-                "excess return analysis."
-            )
-
-    else:
-        st.warning("Benchmark data unavailable.")
+if selected_page == "Performance Analysis":
+    show_performance_analysis(
+        prices,
+        ticker_to_name,
+        selected_benchmark,
+        selected_currency
+    )
 
 # Sort Performance Ranking
 
@@ -1338,123 +1269,13 @@ st.plotly_chart(fig_ranking)
 
 # Risk Analytics
 
-st.divider()
-st.header("Risk Analytics")
-
-risk_free_rate = st.sidebar.number_input(
-    "Risk-Free Rate (%)",
-    min_value=0.0,
-    max_value=20.0,
-    value=2.0,
-    step=0.25
-) / 100
-
-benchmark_ticker = None
-
-if selected_benchmark != "None":
-    benchmark_ticker = benchmarks[selected_benchmark]["ticker"]
-
-if len(prices.resample("W-FRI").last().dropna()) < 4:
-
-    st.warning(
-        "Not enough weekly observations for risk analysis."
-    )
-
-else:
-
-    risk_metrics = calculate_risk_metrics(
+if selected_page == "Risk Analytics":
+    show_risk_analysis(
         prices,
-        benchmark_ticker=benchmark_ticker,
-        risk_free_rate=risk_free_rate
+        ticker_to_name,
+        selected_benchmark,
+        selected_currency
     )
-
-    risk_metrics = risk_metrics.rename(
-        index=ticker_to_name
-    )
-
-    risk_metrics.index.name = "Company"
-
-    st.subheader("Risk Metrics")
-
-    st.dataframe(
-        risk_metrics.style.format("{:.2f}", na_rep="N/A")
-    )
-
-    st.caption(
-        "Risk metrics are estimated using historical data."
-    )
-
-    # Risk-Return Scatter Plot
-
-    st.subheader("Risk-Return Analysis")
-
-    risk_plot = risk_metrics.reset_index()
-
-    risk_plot["Sector"] = risk_plot["Company"].map(
-        lambda name: stocks.get(name, {}).get(
-            "sector", "Benchmark"
-        )
-    )
-
-    fig_risk = px.scatter(
-        risk_plot,
-        x="Annualized Volatility (%)",
-        y="Annualized Return (%)",
-        color="Sector",
-        text="Company",
-        hover_data=["Sharpe Ratio", "Maximum Drawdown (%)"],
-        title="Annualized Risk vs. Return"
-    )
-
-    fig_risk.update_traces(
-        textposition="top center",
-        marker=dict(size=12)
-    )
-
-    fig_risk.update_layout(
-        height=600
-    )
-
-    st.plotly_chart(fig_risk)
-
-    # Correlation Heatmap
-
-    st.subheader("Correlation Matrix")
-
-    if selected_currency == "Local Currency":
-        st.warning(
-            "Select a common currency for a consistent "
-            "international correlation analysis."
-        )
-
-    correlation = calculate_correlation(prices)
-
-    correlation = correlation.rename(
-        index=ticker_to_name,
-        columns=ticker_to_name
-    )
-
-    fig_correlation = px.imshow(
-        correlation,
-        text_auto=".2f",
-        color_continuous_scale="RdBu",
-        zmin=-1,
-        zmax=1,
-        aspect="equal",
-        title="Weekly Return Correlation Matrix"
-    )
-
-    fig_correlation.update_layout(
-        height=max(450, len(correlation) * 40 + 180)
-    )
-
-    st.plotly_chart(fig_correlation)
-
-    st.caption(
-        "Correlation is based on historical weekly returns "
-        "and may change over time."
-    )
-
 # Fundamental Analysis
 
 if selected_page == "Fundamental Analysis":
