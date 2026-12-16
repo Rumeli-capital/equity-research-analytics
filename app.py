@@ -33,6 +33,7 @@ from backtesting import (
     split_backtest_data,
     run_backtest
 )
+from views.market_overview import show_market_overview
 #Configurate dashboard
 st.set_page_config(
     page_title="Rumeli Capital | Equity Research",
@@ -61,29 +62,9 @@ st.sidebar.divider()
 
 if selected_page == "Market Overview":
 
-    st.header("Market Overview")
+    show_market_overview()
 
-    st.caption(
-        "Global Equity Research & Market Intelligence"
-    )
-
-    col1, col2, col3, col4 = st.columns(4)
-
-    col1.metric("Companies", len(stocks))
-
-    col2.metric(
-        "Sectors",
-        len({s["sector"] for s in stocks.values()})
-    )
-
-    col3.metric(
-        "Countries",
-        len({s["country"] for s in stocks.values()})
-    )
-
-    col4.metric("Benchmarks", len(benchmarks))
-
-    st.divider()
+    st.stop()
 
     # Stock Universe
 
