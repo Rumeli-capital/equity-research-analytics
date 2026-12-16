@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 import streamlit as st
 import plotly.express as px
-
+from theme import style_chart
 from stocks import stocks
 from benchmarks import benchmarks
 

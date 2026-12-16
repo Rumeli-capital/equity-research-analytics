@@ -4,7 +4,7 @@ import yfinance as yf
 import streamlit as st
 import plotly.express as px
 import plotly.graph_objects as go
-
+from theme import style_chart
 from stocks import stocks
 from benchmarks import benchmarks
 from analytics import convert_currency

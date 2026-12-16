@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 import plotly.express as px
-
+from theme import style_chart
 from stocks import stocks
 from fundamentals import calculate_fundamentals
 

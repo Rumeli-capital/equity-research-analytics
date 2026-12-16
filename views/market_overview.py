@@ -1,10 +1,11 @@
 
 import pandas as pd
-import plotly.express as px
 import streamlit as st
+import plotly.express as px
 
 from stocks import stocks
 from benchmarks import benchmarks
+from theme import style_chart, CHART_COLORS
 
 
 def show_market_overview():
@@ -12,32 +13,9 @@ def show_market_overview():
     st.header("Market Overview")
 
     st.caption(
-        "Global Equity Research & Market Intelligence"
+        "Global equity coverage, sector exposure "
+        "and geographical diversification."
     )
-
-    # Key Metrics
-
-    col1, col2, col3, col4 = st.columns(4)
-
-    col1.metric("Companies", len(stocks))
-
-    col2.metric(
-        "Sectors",
-        len({s["sector"] for s in stocks.values()})
-    )
-
-    col3.metric(
-        "Countries",
-        len({s["country"] for s in stocks.values()})
-    )
-
-    col4.metric("Benchmarks", len(benchmarks))
-
-    st.divider()
-
-    # Stock Universe
-
-    st.subheader("Stock Universe")
 
     overview = pd.DataFrame.from_dict(
         stocks,
@@ -46,54 +24,151 @@ def show_market_overview():
 
     overview.index.name = "Company"
 
-    st.dataframe(overview)
+    # Key Performance Indicators
 
-    # Sector Distribution
+    col1, col2, col3, col4 = st.columns(4)
 
-    sector_distribution = (
-        overview["sector"]
-        .value_counts()
-        .reset_index()
+    col1.metric(
+        "Equity Universe",
+        len(overview)
     )
 
-    sector_distribution.columns = [
-        "Sector", "Companies"
-    ]
-
-    fig_sector = px.pie(
-        sector_distribution,
-        names="Sector",
-        values="Companies",
-        hole=0.5,
-        title="Sector Distribution"
+    col2.metric(
+        "Countries",
+        overview["country"].nunique()
     )
 
-    st.plotly_chart(
-        fig_sector,
-        key="overview_sector_chart"
+    col3.metric(
+        "Sectors",
+        overview["sector"].nunique()
     )
 
-    # Country Distribution
-
-    country_distribution = (
-        overview["country"]
-        .value_counts()
-        .reset_index()
+    col4.metric(
+        "Benchmarks",
+        len(benchmarks)
     )
 
-    country_distribution.columns = [
-        "Country", "Companies"
-    ]
+    st.divider()
 
-    fig_country = px.bar(
-        country_distribution,
-        x="Country",
-        y="Companies",
-        color="Country",
-        title="Geographical Distribution"
+    # Sector and Country Distribution
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+
+        sector_distribution = (
+            overview["sector"]
+            .value_counts()
+            .reset_index()
+        )
+
+        sector_distribution.columns = [
+            "Sector",
+            "Companies"
+        ]
+
+        fig_sector = px.pie(
+            sector_distribution,
+            names="Sector",
+            values="Companies",
+            hole=0.65,
+            title="Sector Coverage",
+            color_discrete_sequence=CHART_COLORS
+        )
+
+        fig_sector = style_chart(fig_sector)
+
+        fig_sector.update_layout(
+            height=420
+        )
+
+        st.plotly_chart(
+            fig_sector,
+            use_container_width=True
+        )
+
+    with col2:
+
+        country_distribution = (
+            overview["country"]
+            .value_counts()
+            .reset_index()
+        )
+
+        country_distribution.columns = [
+            "Country",
+            "Companies"
+        ]
+
+        fig_country = px.bar(
+            country_distribution,
+            x="Companies",
+            y="Country",
+            orientation="h",
+            title="Geographical Coverage",
+            text="Companies",
+            color_discrete_sequence=["#60A5FA"]
+        )
+
+        fig_country = style_chart(fig_country)
+
+        fig_country.update_layout(
+            height=420,
+            showlegend=False,
+            yaxis=dict(
+                autorange="reversed"
+            )
+        )
+
+        st.plotly_chart(
+            fig_country,
+            use_container_width=True
+        )
+
+    st.divider()
+
+    # Equity Coverage
+
+    st.subheader("Equity Coverage Universe")
+
+    st.caption(
+        "Companies currently available "
+        "for research and portfolio analysis."
     )
 
-    st.plotly_chart(
-        fig_country,
-        key="overview_country_chart"
+    display_overview = overview.rename(
+        columns={
+            "ticker": "Ticker",
+            "sector": "Sector",
+            "country": "Country",
+            "currency": "Currency"
+        }
+    )
+
+    st.dataframe(
+        display_overview,
+        use_container_width=True
+    )
+
+    st.divider()
+
+    # Benchmark Coverage
+
+    st.subheader("Benchmark Universe")
+
+    benchmark_overview = pd.DataFrame.from_dict(
+        benchmarks,
+        orient="index"
+    )
+
+    benchmark_overview.index.name = "Benchmark"
+
+    st.dataframe(
+        benchmark_overview,
+        use_container_width=True
+    )
+
+    st.caption(
+        "Source: Yahoo Finance | "
+        "Rumeli Capital Research Platform"
     )

@@ -3,7 +3,7 @@ import numpy as np
 import yfinance as yf
 import streamlit as st
 import plotly.express as px
-
+from theme import style_chart
 from stocks import stocks
 from benchmarks import benchmarks
 from analytics import convert_currency

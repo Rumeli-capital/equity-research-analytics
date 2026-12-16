@@ -17,19 +17,39 @@ from views.fundamental_view import show_fundamental_analysis
 from views.technical_view import show_technical_analysis
 from views.portfolio_view import show_portfolio_simulator
 from views.backtesting_view import show_portfolio_backtesting
-
+from theme import apply_theme
 
 # Dashboard Configuration
 st.set_page_config(
     page_title="Rumeli Capital | Equity Research",
     layout="wide"
 )
+apply_theme()
 
-st.title("Rumeli Capital - Equity Research")
+st.markdown("""
+    <div style="padding-bottom: 20px;">
+        <h1 style="
+            font-size: 34px;
+            letter-spacing: 3px;
+            margin-bottom: 0px;
+        ">
+            RUMELI CAPITAL
+        </h1>
+        <p style="
+            color: #94A3B8;
+            font-size: 12px;
+            letter-spacing: 2px;
+        ">
+            EQUITY RESEARCH & PORTFOLIO INTELLIGENCE
+        </p>
+    </div>
+""", unsafe_allow_html=True)
 
 
 # Dashboard Navigation
-st.sidebar.title("Rumeli Capital")
+st.sidebar.title("RUMELI CAPITAL")
+st.sidebar.caption("Investment Research Platform")
+st.sidebar.divider()
 
 selected_page = st.sidebar.radio(
     "Navigation",

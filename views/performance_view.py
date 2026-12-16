@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 import plotly.express as px
-
+from theme import style_chart
 
 def show_performance_analysis(
     prices,

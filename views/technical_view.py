@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 import streamlit as st
 import plotly.graph_objects as go
-
+from theme import style_chart
 from stocks import stocks
 
 from technical import (
