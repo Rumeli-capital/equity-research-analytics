@@ -93,3 +93,54 @@ def show_performance_analysis(
 
         else:
             st.warning("Benchmark data unavailable.")
+
+    # Sort Performance Ranking
+
+    ranking = ranking.sort_values(
+        "Return (%)",
+        ascending=False
+    )
+
+    st.subheader("Performance Ranking")
+
+    st.dataframe(
+        ranking.style.format({
+            "Return (%)": "{:.2f}%",
+            "Excess Return (pp)": "{:+.2f}"
+        })
+    )
+
+    # Performance Ranking Chart
+
+    ranking_chart = ranking.reset_index()
+
+    ranking_chart["Performance"] = (
+        ranking_chart["Return (%)"].apply(
+            lambda x: "Positive" if x >= 0
+            else "Negative"
+        )
+    )
+
+    fig_ranking = px.bar(
+        ranking_chart,
+        x="Return (%)",
+        y="Company",
+        orientation="h",
+        color="Performance",
+        color_discrete_map={
+            "Positive": "#16a34a",
+            "Negative": "#dc2626"
+        },
+        title="Stock Performance Ranking"
+    )
+
+    fig_ranking.update_layout(
+        yaxis=dict(autorange="reversed"),
+        showlegend=False,
+        height=max(400, len(ranking_chart) * 35)
+    )
+
+    st.plotly_chart(
+        fig_ranking,
+        key="performance_ranking_chart"
+    )

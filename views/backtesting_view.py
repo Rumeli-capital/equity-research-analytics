@@ -8,7 +8,7 @@ from stocks import stocks
 from benchmarks import benchmarks
 from analytics import convert_currency
 from portfolio import calculate_portfolio_metrics
-
+from data_loader import get_historical_prices
 from optimization import (
     prepare_portfolio_data,
     optimize_portfolios
@@ -108,12 +108,14 @@ def show_portfolio_backtesting():
 
     with st.spinner("Loading historical backtest data..."):
 
-        backtest_prices = yf.download(
-            backtest_tickers,
-            period=backtest_period,
-            auto_adjust=True,
-            progress=False
-        )["Close"]
+        backtest_prices = get_historical_prices(
+            tuple(sorted(backtest_tickers)),
+            backtest_period
+        )
+
+    if backtest_prices.empty:
+        st.error("No historical backtest data available.")
+        st.stop()
 
     try:
 

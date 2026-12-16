@@ -8,7 +8,7 @@ import plotly.graph_objects as go
 from stocks import stocks
 from benchmarks import benchmarks
 from analytics import convert_currency
-
+from data_loader import get_historical_prices
 from portfolio import (
     simulate_portfolio,
     calculate_portfolio_metrics
@@ -178,12 +178,14 @@ def show_portfolio_simulator():
 
     with st.spinner("Simulating portfolio..."):
 
-        portfolio_prices = yf.download(
-            portfolio_tickers,
-            period=portfolio_period,
-            auto_adjust=True,
-            progress=False
-        )["Close"]
+        portfolio_prices = get_historical_prices(
+            tuple(sorted(portfolio_tickers)),
+            portfolio_period
+        )
+
+    if portfolio_prices.empty:
+        st.error("No historical portfolio data available.")
+        st.stop()
 
     try:
 
